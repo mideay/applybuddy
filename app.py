@@ -5,21 +5,22 @@ import tempfile
 
 from flask import (
     Flask, render_template, request, make_response,
-    redirect, url_for, session
+    redirect, url_for, session, jsonify
 )
 from werkzeug.utils import secure_filename
 from openai import OpenAI
 from dotenv import load_dotenv
 
 from scraper import scrape_jobs
-from database import init_db, save_jobs, get_all_jobs
+from database import (
+    init_db, save_jobs, get_all_jobs,
+    save_user_job, unsave_user_job, get_saved_jobs, is_job_saved
+)
 
 load_dotenv()  # load .env file
 
 app = Flask(__name__)
 app.secret_key = "CHANGE_THIS_SECRET_KEY"   # change to something random in real life
-
-saved_jobs = {}   # {"username": [ {title, company, location}, ... ]}
 
 # ---------- UTIL: CLEAN OUTPUT ----------
 def clean_output(text: str) -> str:
@@ -347,23 +348,61 @@ def logout():
 def save_job():
     user = session.get("user")
     if not user:
+        if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+            return jsonify({"success": False, "error": "Please login to save jobs"}), 401
         return redirect(url_for("login"))
 
-    saved_jobs.setdefault(user, []).append(
-        {
-            "title": request.form["title"],
-            "company": request.form["company"],
-            "location": request.form["location"],
-        }
-    )
+    job_data = {
+        "id": request.form.get("job_id"),
+        "title": request.form["title"],
+        "company": request.form["company"],
+        "location": request.form["location"],
+        "description": request.form.get("description", ""),
+    }
+    
+    success = save_user_job(user, job_data)
+    
+    if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+        return jsonify({"success": True, "message": "Job saved successfully"})
+    
     return redirect(url_for("index"))
+
+@app.route("/unsave_job", methods=["POST"])
+def unsave_job():
+    user = session.get("user")
+    if not user:
+        if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+            return jsonify({"success": False, "error": "Please login"}), 401
+        return redirect(url_for("login"))
+
+    job_id = request.form.get("job_id")
+    success = unsave_user_job(user, job_id)
+    
+    if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+        return jsonify({"success": success})
+    
+    return redirect(url_for("view_saved"))
+
+@app.route("/check_saved", methods=["POST"])
+def check_saved():
+    user = session.get("user")
+    if not user:
+        return jsonify({"saved": False})
+    
+    title = request.form.get("title")
+    company = request.form.get("company")
+    location = request.form.get("location")
+    
+    saved = is_job_saved(user, title, company, location)
+    return jsonify({"saved": saved})
 
 @app.route("/saved")
 def view_saved():
     user = session.get("user")
     if not user:
         return redirect(url_for("login"))
-    return render_template("saved.html", jobs=saved_jobs.get(user, []), user=user)
+    jobs = get_saved_jobs(user)
+    return render_template("saved.html", jobs=jobs, user=user)
 
 # ---------- HEALTH CHECK ----------
 @app.route("/health")

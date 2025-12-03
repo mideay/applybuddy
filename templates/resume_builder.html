@@ -2,67 +2,475 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>AI Resume Builder – Job AI Helper</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #0A66C2;
+            --success: #10b981;
+            --warning: #f59e0b;
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
+            min-height: 100vh;
+        }
+        .page-header {
+            background: white;
+            padding: 16px 0;
+            border-bottom: 1px solid #e5e7eb;
+            margin-bottom: 24px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+        }
+        .page-title {
+            font-weight: 700;
+            font-size: 1.6rem;
+            color: #1f2937;
+        }
+        .page-title span {
+            color: var(--primary);
+        }
+        .form-card {
+            background: white;
+            border-radius: 16px;
+            padding: 24px;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.06);
+            border: 1px solid #e5e7eb;
+        }
+        .form-card h5 {
+            font-weight: 600;
+            color: #1f2937;
+            margin-bottom: 20px;
+            padding-bottom: 12px;
+            border-bottom: 2px solid #f3f4f6;
+        }
+        .resume-card {
+            background: white;
+            border-radius: 16px;
+            padding: 24px;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.06);
+            border: 1px solid #e5e7eb;
+        }
+        .resume-card h5 {
+            font-weight: 600;
+            color: #1f2937;
+            margin-bottom: 16px;
+        }
+        .resume-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+            padding-bottom: 12px;
+            border-bottom: 2px solid #f3f4f6;
+        }
+        .resume-output {
+            background: #fafbfc;
+            padding: 20px;
+            border-radius: 12px;
+            border: 2px solid #e5e7eb;
+            min-height: 450px;
+            max-height: 550px;
+            overflow-y: auto;
+            font-size: 0.95rem;
+            line-height: 1.7;
+            transition: border-color 0.2s ease;
+        }
+        .resume-output:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(10, 102, 194, 0.1);
+        }
+        .resume-output.editing {
+            background: white;
+            border-color: var(--success);
+        }
+        .edit-mode-badge {
+            display: none;
+            background: var(--success);
+            color: white;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 500;
+        }
+        .edit-mode-badge.active {
+            display: inline-block;
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+        .action-buttons {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-top: 16px;
+        }
+        .btn-download {
+            background: linear-gradient(135deg, #1f2937, #374151);
+            border: none;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-weight: 500;
+            transition: all 0.2s ease;
+        }
+        .btn-download:hover {
+            background: linear-gradient(135deg, #374151, #4b5563);
+            color: white;
+            transform: translateY(-1px);
+        }
+        .btn-copy {
+            background: linear-gradient(135deg, var(--primary), #0052a3);
+            border: none;
+            color: white;
+        }
+        .btn-copy:hover {
+            background: linear-gradient(135deg, #0052a3, #003d7a);
+            color: white;
+        }
+        .btn-edit-toggle {
+            background: var(--warning);
+            border: none;
+            color: white;
+        }
+        .btn-edit-toggle:hover {
+            background: #d97706;
+            color: white;
+        }
+        .btn-edit-toggle.editing {
+            background: var(--success);
+        }
+        .form-label {
+            font-weight: 500;
+            color: #374151;
+            margin-bottom: 6px;
+        }
+        .form-control:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(10, 102, 194, 0.1);
+        }
+        .generate-btn {
+            background: linear-gradient(135deg, var(--success), #059669);
+            border: none;
+            padding: 12px 24px;
+            font-weight: 600;
+            font-size: 1rem;
+            transition: all 0.2s ease;
+        }
+        .generate-btn:hover {
+            background: linear-gradient(135deg, #059669, #047857);
+            transform: translateY(-1px);
+        }
+        .helper-text {
+            font-size: 0.8rem;
+            color: #6b7280;
+            margin-top: 4px;
+        }
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #6b7280;
+        }
+        .empty-state-icon {
+            font-size: 3rem;
+            margin-bottom: 16px;
+        }
+        .toast-container {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 9999;
+        }
+        .custom-toast {
+            background: #1f2937;
+            color: white;
+            padding: 12px 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            animation: slideIn 0.3s ease;
+        }
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        .char-count {
+            font-size: 0.75rem;
+            color: #9ca3af;
+            text-align: right;
+            margin-top: 4px;
+        }
+    </style>
 </head>
-<body class="bg-light">
-<div class="container my-4">
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <h3>📄 AI Resume Builder</h3>
-        <a href="{{ url_for('index') }}" class="btn btn-outline-secondary btn-sm">← Back to Job Search</a>
-    </div>
+<body>
 
-    <div class="row g-4">
-        <div class="col-lg-5">
-            <div class="card">
-                <div class="card-body">
-                    <h5 class="card-title">Enter Your Info</h5>
-                    <form action="{{ url_for('generate_resume') }}" method="post">
-                        <div class="mb-2">
-                            <label class="form-label">Full Name</label>
-                            <input class="form-control" type="text" name="name" required>
-                        </div>
-                        <div class="mb-2">
-                            <label class="form-label">Email</label>
-                            <input class="form-control" type="email" name="email" required>
-                        </div>
-                        <div class="mb-2">
-                            <label class="form-label">Phone</label>
-                            <input class="form-control" type="text" name="phone" required>
-                        </div>
-                        <div class="mb-2">
-                            <label class="form-label">Career Goal / Target Role</label>
-                            <textarea class="form-control" name="job_goal" rows="2"></textarea>
-                        </div>
-                        <div class="mb-2">
-                            <label class="form-label">Experience (jobs, volunteering, projects)</label>
-                            <textarea class="form-control" name="experience" rows="4"></textarea>
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label">Skills</label>
-                            <textarea class="form-control" name="skills" rows="3"></textarea>
-                        </div>
-                        <button class="btn btn-success w-100">Generate Resume</button>
-                    </form>
-                </div>
+<div class="page-header">
+    <div class="container">
+        <div class="d-flex justify-content-between align-items-center">
+            <div class="d-flex align-items-center gap-2">
+                <div class="page-title">📄 AI Resume <span>Builder</span></div>
             </div>
-        </div>
-
-        <div class="col-lg-7">
-            <div class="card">
-                <div class="card-body">
-                    <h5 class="card-title">AI-Generated Resume</h5>
-                    {% if resume %}
-                        <div style="background:#f9fafb; padding:12px; border-radius:8px; border:1px solid #ddd; max-height:420px; overflow-y:auto;">
-                            {{ resume|safe }}
-                        </div>
-                    {% else %}
-                        <p class="text-muted">Fill the form and click “Generate Resume” to see your resume here.</p>
-                    {% endif %}
-                </div>
+            <div class="d-flex gap-2">
+                <a href="{{ url_for('index') }}" class="btn btn-outline-secondary">
+                    ← Back to Job Search
+                </a>
+                {% if user %}
+                    <a href="{{ url_for('view_saved') }}" class="btn btn-outline-primary">
+                        ⭐ Saved Jobs
+                    </a>
+                {% endif %}
             </div>
         </div>
     </div>
 </div>
+
+<div class="container pb-5">
+    <div class="row g-4">
+        <!-- Left Column: Form -->
+        <div class="col-lg-5">
+            <div class="form-card">
+                <h5>📝 Enter Your Information</h5>
+                <form action="{{ url_for('generate_resume') }}" method="post" id="resumeForm">
+                    <div class="mb-3">
+                        <label class="form-label">Full Name</label>
+                        <input class="form-control" type="text" name="name" required placeholder="John Doe">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Email</label>
+                        <input class="form-control" type="email" name="email" required placeholder="john@example.com">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Phone</label>
+                        <input class="form-control" type="text" name="phone" required placeholder="+1 (555) 123-4567">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Career Goal / Target Role</label>
+                        <textarea class="form-control" name="job_goal" rows="2" placeholder="e.g., Senior Software Engineer at a tech startup"></textarea>
+                        <div class="helper-text">What position are you targeting?</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Experience</label>
+                        <textarea class="form-control" name="experience" rows="5" placeholder="List your work experience, projects, volunteering...
+
+Example:
+- Software Developer at ABC Corp (2020-2023)
+  • Built REST APIs using Python/Flask
+  • Led team of 3 developers"></textarea>
+                        <div class="helper-text">Include jobs, internships, projects, and volunteer work</div>
+                    </div>
+                    <div class="mb-4">
+                        <label class="form-label">Skills</label>
+                        <textarea class="form-control" name="skills" rows="3" placeholder="Python, JavaScript, React, SQL, Project Management, Communication..."></textarea>
+                        <div class="helper-text">Technical and soft skills separated by commas</div>
+                    </div>
+                    <button type="submit" class="btn btn-success generate-btn w-100">
+                        ✨ Generate Resume
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Right Column: Generated Resume -->
+        <div class="col-lg-7">
+            <div class="resume-card">
+                <div class="resume-header">
+                    <div class="d-flex align-items-center gap-2">
+                        <h5 class="mb-0">🤖 AI-Generated Resume</h5>
+                        <span class="edit-mode-badge" id="editBadge">✏️ Editing</span>
+                    </div>
+                    {% if resume %}
+                    <button class="btn btn-edit-toggle btn-sm" id="editToggle" onclick="toggleEdit()">
+                        ✏️ Edit Resume
+                    </button>
+                    {% endif %}
+                </div>
+                
+                {% if resume %}
+                    <div 
+                        class="resume-output" 
+                        id="resumeContent"
+                        contenteditable="false"
+                        spellcheck="true">{{ resume|safe }}</div>
+                    
+                    <div class="char-count" id="charCount"></div>
+                    
+                    <div class="action-buttons">
+                        <button class="btn btn-download" onclick="downloadResume('txt')">
+                            ⬇️ Download .txt
+                        </button>
+                        <button class="btn btn-download" onclick="downloadResume('html')">
+                            📄 Download .html
+                        </button>
+                        <button class="btn btn-copy btn-sm" onclick="copyToClipboard()">
+                            📋 Copy to Clipboard
+                        </button>
+                        <button class="btn btn-outline-secondary btn-sm" onclick="resetResume()">
+                            🔄 Reset Changes
+                        </button>
+                    </div>
+                {% else %}
+                    <div class="empty-state">
+                        <div class="empty-state-icon">📝</div>
+                        <h5>No Resume Generated Yet</h5>
+                        <p>Fill in the form on the left and click "Generate Resume" to create your AI-powered resume.</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+    // Store original resume for reset functionality
+    let originalResume = '';
+    let isEditing = false;
+    
+    document.addEventListener('DOMContentLoaded', function() {
+        const resumeEl = document.getElementById('resumeContent');
+        if (resumeEl) {
+            originalResume = resumeEl.innerHTML;
+            updateCharCount();
+        }
+    });
+
+    function showToast(message, type = 'success') {
+        const container = document.getElementById('toastContainer');
+        const toast = document.createElement('div');
+        toast.className = 'custom-toast';
+        toast.style.background = type === 'success' ? '#10b981' : type === 'error' ? '#ef4444' : '#f59e0b';
+        toast.textContent = message;
+        container.appendChild(toast);
+        setTimeout(() => toast.remove(), 3000);
+    }
+
+    function toggleEdit() {
+        const resumeEl = document.getElementById('resumeContent');
+        const toggleBtn = document.getElementById('editToggle');
+        const editBadge = document.getElementById('editBadge');
+        
+        isEditing = !isEditing;
+        
+        if (isEditing) {
+            resumeEl.contentEditable = 'true';
+            resumeEl.classList.add('editing');
+            toggleBtn.textContent = '✓ Done Editing';
+            toggleBtn.classList.add('editing');
+            editBadge.classList.add('active');
+            resumeEl.focus();
+            showToast('Edit mode enabled. Click on the resume to make changes.', 'warning');
+        } else {
+            resumeEl.contentEditable = 'false';
+            resumeEl.classList.remove('editing');
+            toggleBtn.textContent = '✏️ Edit Resume';
+            toggleBtn.classList.remove('editing');
+            editBadge.classList.remove('active');
+            showToast('Changes saved!', 'success');
+        }
+        
+        updateCharCount();
+    }
+
+    function updateCharCount() {
+        const resumeEl = document.getElementById('resumeContent');
+        const countEl = document.getElementById('charCount');
+        if (resumeEl && countEl) {
+            const text = resumeEl.innerText || resumeEl.textContent;
+            const chars = text.length;
+            const words = text.trim().split(/\s+/).filter(w => w).length;
+            countEl.textContent = `${words} words • ${chars} characters`;
+        }
+    }
+
+    // Update character count on input
+    document.addEventListener('input', function(e) {
+        if (e.target.id === 'resumeContent') {
+            updateCharCount();
+        }
+    });
+
+    function downloadResume(format) {
+        const resumeEl = document.getElementById('resumeContent');
+        let content, filename, mimeType;
+        
+        if (format === 'txt') {
+            // Convert HTML to plain text
+            content = resumeEl.innerText || resumeEl.textContent;
+            filename = 'my_resume.txt';
+            mimeType = 'text/plain';
+        } else if (format === 'html') {
+            // Create a styled HTML document
+            content = `<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Resume</title>
+    <style>
+        body {
+            font-family: 'Georgia', serif;
+            max-width: 800px;
+            margin: 40px auto;
+            padding: 40px;
+            line-height: 1.6;
+            color: #333;
+        }
+        h1, h2, h3 { color: #1a1a1a; }
+        b, strong { color: #0A66C2; }
+    </style>
+</head>
+<body>
+${resumeEl.innerHTML}
+</body>
+</html>`;
+            filename = 'my_resume.html';
+            mimeType = 'text/html';
+        }
+        
+        const blob = new Blob([content], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        
+        showToast(`Resume downloaded as ${filename}`, 'success');
+    }
+
+    function copyToClipboard() {
+        const resumeEl = document.getElementById('resumeContent');
+        const text = resumeEl.innerText || resumeEl.textContent;
+        
+        navigator.clipboard.writeText(text).then(() => {
+            showToast('Resume copied to clipboard!', 'success');
+        }).catch(() => {
+            // Fallback for older browsers
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            document.body.appendChild(textarea);
+            textarea.select();
+            document.execCommand('copy');
+            document.body.removeChild(textarea);
+            showToast('Resume copied to clipboard!', 'success');
+        });
+    }
+
+    function resetResume() {
+        const resumeEl = document.getElementById('resumeContent');
+        if (confirm('Are you sure you want to reset all changes?')) {
+            resumeEl.innerHTML = originalResume;
+            updateCharCount();
+            showToast('Resume reset to original', 'success');
+        }
+    }
+</script>
 </body>
 </html>

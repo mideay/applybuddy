@@ -2,39 +2,362 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Saved Jobs – Job AI Helper</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #0A66C2;
+            --danger: #ef4444;
+            --success: #10b981;
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #f0f4f8 0%, #e2e8f0 100%);
+            min-height: 100vh;
+        }
+        .page-header {
+            background: white;
+            padding: 20px 0;
+            border-bottom: 1px solid #e5e7eb;
+            margin-bottom: 30px;
+        }
+        .page-title {
+            font-weight: 700;
+            font-size: 1.8rem;
+            color: #1f2937;
+        }
+        .page-title span {
+            color: var(--primary);
+        }
+        .saved-count {
+            background: var(--primary);
+            color: white;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            font-weight: 500;
+        }
+        .saved-job-card {
+            background: white;
+            border-radius: 16px;
+            padding: 20px 24px;
+            margin-bottom: 16px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+            border: 1px solid #e5e7eb;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        .saved-job-card::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 4px;
+            background: var(--primary);
+        }
+        .saved-job-card:hover {
+            box-shadow: 0 8px 24px rgba(0,0,0,0.1);
+            transform: translateY(-2px);
+        }
+        .saved-job-card.removing {
+            animation: slideOut 0.3s ease forwards;
+        }
+        @keyframes slideOut {
+            to {
+                opacity: 0;
+                transform: translateX(-100%);
+            }
+        }
+        .job-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+        }
+        .job-title {
+            font-weight: 600;
+            font-size: 1.2rem;
+            color: var(--primary);
+            margin-bottom: 6px;
+        }
+        .job-company {
+            font-size: 1rem;
+            color: #374151;
+            font-weight: 500;
+            margin-bottom: 4px;
+        }
+        .job-location {
+            font-size: 0.9rem;
+            color: #6b7280;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .job-saved-date {
+            font-size: 0.8rem;
+            color: #9ca3af;
+            margin-top: 8px;
+        }
+        .btn-unsave {
+            background: #fee2e2;
+            color: var(--danger);
+            border: none;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-weight: 500;
+            transition: all 0.2s ease;
+        }
+        .btn-unsave:hover {
+            background: var(--danger);
+            color: white;
+        }
+        .job-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 16px;
+            padding-top: 16px;
+            border-top: 1px solid #f3f4f6;
+        }
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+        }
+        .empty-state-icon {
+            font-size: 4rem;
+            margin-bottom: 20px;
+        }
+        .empty-state h4 {
+            color: #374151;
+            margin-bottom: 10px;
+        }
+        .empty-state p {
+            color: #6b7280;
+            margin-bottom: 20px;
+        }
+        .toast-container {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 9999;
+        }
+        .custom-toast {
+            background: #1f2937;
+            color: white;
+            padding: 12px 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            animation: slideIn 0.3s ease;
+        }
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+    </style>
 </head>
-<body class="bg-light">
-<div class="container my-4">
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <h3>⭐ Saved Jobs</h3>
-        <a href="{{ url_for('index') }}" class="btn btn-outline-secondary btn-sm">← Back to Search</a>
-    </div>
+<body>
 
+<div class="page-header">
+    <div class="container">
+        <div class="d-flex justify-content-between align-items-center">
+            <div class="d-flex align-items-center gap-3">
+                <div class="page-title">⭐ Saved <span>Jobs</span></div>
+                {% if jobs %}
+                    <span class="saved-count">{{ jobs|length }} saved</span>
+                {% endif %}
+            </div>
+            <div class="d-flex gap-2">
+                <a href="{{ url_for('index') }}" class="btn btn-outline-primary">
+                    ← Back to Search
+                </a>
+                <a href="{{ url_for('resume_builder') }}" class="btn btn-success">
+                    📄 Resume Builder
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="container pb-5">
     {% if jobs %}
-        <table class="table table-striped">
-            <thead>
-                <tr>
-                    <th>Job</th>
-                    <th>Company</th>
-                    <th>Location</th>
-                </tr>
-            </thead>
-            <tbody>
-            {% for job in jobs %}
-                <tr>
-                    <td>{{ job.title }}</td>
-                    <td>{{ job.company }}</td>
-                    <td>{{ job.location }}</td>
-                </tr>
-            {% endfor %}
-            </tbody>
-        </table>
+        <div class="row">
+            <div class="col-lg-8 mx-auto">
+                {% for job in jobs %}
+                <div class="saved-job-card" id="job-{{ job.id }}">
+                    <div class="job-header">
+                        <div>
+                            <div class="job-title">{{ job.title }}</div>
+                            <div class="job-company">{{ job.company }}</div>
+                            <div class="job-location">📍 {{ job.location }}</div>
+                            {% if job.saved_at %}
+                            <div class="job-saved-date">Saved on {{ job.saved_at }}</div>
+                            {% endif %}
+                        </div>
+                        <button 
+                            class="btn-unsave"
+                            onclick="unsaveJob({{ job.id }}, this)"
+                            title="Remove from saved">
+                            🗑️ Remove
+                        </button>
+                    </div>
+                    
+                    <div class="job-actions">
+                        <!-- View Details -->
+                        <button
+                            class="btn btn-outline-info btn-sm"
+                            data-bs-toggle="modal"
+                            data-bs-target="#jobModal"
+                            data-title="{{ job.title }}"
+                            data-company="{{ job.company }}"
+                            data-location="{{ job.location }}"
+                            data-description="{{ job.description|e if job.description else 'No description available.' }}">
+                            👁 View Details
+                        </button>
+
+                        <!-- Cover Letter -->
+                        <form action="{{ url_for('generate') }}" method="post" class="d-inline">
+                            <input type="hidden" name="title" value="{{ job.title }}">
+                            <input type="hidden" name="company" value="{{ job.company }}">
+                            <input type="hidden" name="location" value="{{ job.location }}">
+                            <button type="submit" class="btn btn-warning btn-sm">
+                                ✉ Cover Letter
+                            </button>
+                        </form>
+
+                        <!-- Optimize Resume -->
+                        <form action="{{ url_for('optimize_resume') }}"
+                              method="post"
+                              enctype="multipart/form-data"
+                              class="d-inline d-flex align-items-center gap-1">
+                            <input type="hidden" name="title" value="{{ job.title }}">
+                            <input type="hidden" name="company" value="{{ job.company }}">
+                            <input type="hidden" name="location" value="{{ job.location }}">
+                            <input type="file"
+                                   name="resume"
+                                   accept=".txt,.pdf,.docx"
+                                   required
+                                   class="form-control form-control-sm"
+                                   style="max-width: 180px;">
+                            <button type="submit" class="btn btn-success btn-sm">
+                                ⚡ Optimize
+                            </button>
+                        </form>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
     {% else %}
-        <p class="text-muted">No saved jobs yet. Go back and save some from the results.</p>
+        <div class="row">
+            <div class="col-lg-6 mx-auto">
+                <div class="empty-state">
+                    <div class="empty-state-icon">📭</div>
+                    <h4>No saved jobs yet</h4>
+                    <p>Start saving jobs from the search results to access them here later.</p>
+                    <a href="{{ url_for('index') }}" class="btn btn-primary">
+                        🔍 Search for Jobs
+                    </a>
+                </div>
+            </div>
+        </div>
     {% endif %}
 </div>
+
+<!-- Job Detail Modal -->
+<div class="modal fade" id="jobModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div>
+          <h5 class="modal-title fw-bold" id="jobModalTitle"></h5>
+          <div class="text-secondary small">
+            <span id="jobModalCompany"></span> • <span id="jobModalLocation"></span>
+          </div>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <pre id="jobModalDescription" style="white-space: pre-wrap; font-size:0.95rem;"></pre>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast-container" id="toastContainer"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    function showToast(message, type = 'success') {
+        const container = document.getElementById('toastContainer');
+        const toast = document.createElement('div');
+        toast.className = 'custom-toast';
+        toast.style.background = type === 'success' ? '#10b981' : '#ef4444';
+        toast.textContent = message;
+        container.appendChild(toast);
+        setTimeout(() => toast.remove(), 3000);
+    }
+
+    async function unsaveJob(jobId, btn) {
+        const card = document.getElementById('job-' + jobId);
+        
+        const formData = new FormData();
+        formData.append('job_id', jobId);
+        
+        try {
+            const response = await fetch('{{ url_for("unsave_job") }}', {
+                method: 'POST',
+                body: formData,
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            });
+            
+            const data = await response.json();
+            
+            if (data.success) {
+                card.classList.add('removing');
+                setTimeout(() => {
+                    card.remove();
+                    // Check if no more jobs
+                    if (document.querySelectorAll('.saved-job-card').length === 0) {
+                        location.reload();
+                    }
+                    // Update count
+                    const countEl = document.querySelector('.saved-count');
+                    if (countEl) {
+                        const count = document.querySelectorAll('.saved-job-card').length;
+                        countEl.textContent = count + ' saved';
+                    }
+                }, 300);
+                showToast('Job removed from saved', 'success');
+            }
+        } catch (error) {
+            showToast('Error removing job', 'error');
+        }
+    }
+
+    // Modal handler
+    const modalEl = document.getElementById('jobModal');
+    if (modalEl) {
+        modalEl.addEventListener('show.bs.modal', event => {
+            const button = event.relatedTarget;
+            if (!button) return;
+
+            document.getElementById('jobModalTitle').textContent =
+                button.getAttribute('data-title') || "";
+            document.getElementById('jobModalCompany').textContent =
+                button.getAttribute('data-company') || "";
+            document.getElementById('jobModalLocation').textContent =
+                button.getAttribute('data-location') || "";
+            document.getElementById('jobModalDescription').textContent =
+                button.getAttribute('data-description') || "No description provided.";
+        });
+    }
+</script>
 </body>
 </html>
-

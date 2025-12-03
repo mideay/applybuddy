@@ -2,7 +2,7 @@
 import os
 import requests
 
-RAPID_API_KEY = os.getenv("93e88201b0mshf78c813cebeac51p10d9ffjsn78ac82a797d7")
+RAPID_API_KEY = os.getenv("RAPIDAPI_KEY")
 
 if not RAPID_API_KEY:
     print("\n⚠ WARNING: RAPIDAPI_KEY is not set! Using placeholder.\n")

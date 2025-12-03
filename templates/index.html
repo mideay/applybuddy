@@ -148,6 +148,91 @@
             font-size: 0.8rem;
             color: #777;
         }
+        .btn-save {
+            background: linear-gradient(135deg, #f59e0b, #d97706);
+            border: none;
+            color: white;
+            transition: all 0.2s ease;
+        }
+        .btn-save:hover {
+            background: linear-gradient(135deg, #d97706, #b45309);
+            color: white;
+            transform: translateY(-1px);
+        }
+        .btn-save.saved {
+            background: linear-gradient(135deg, #10b981, #059669);
+        }
+        .btn-save.saved:hover {
+            background: linear-gradient(135deg, #059669, #047857);
+        }
+        .job-card {
+            background: white;
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+            border: 1px solid #e5e7eb;
+            transition: all 0.2s ease;
+        }
+        .job-card:hover {
+            box-shadow: 0 4px 16px rgba(0,0,0,0.1);
+            border-color: #0A66C2;
+        }
+        .job-card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 12px;
+        }
+        .job-card-title {
+            font-weight: 600;
+            font-size: 1.1rem;
+            color: #0A66C2;
+            margin-bottom: 4px;
+        }
+        .job-card-company {
+            font-size: 0.95rem;
+            color: #374151;
+            font-weight: 500;
+        }
+        .job-card-location {
+            font-size: 0.85rem;
+            color: #6b7280;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .job-card-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px solid #f3f4f6;
+        }
+        .action-group {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .toast-container {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 9999;
+        }
+        .custom-toast {
+            background: #1f2937;
+            color: white;
+            padding: 12px 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            animation: slideIn 0.3s ease;
+        }
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
     </style>
 </head>
 <body>
@@ -227,86 +312,94 @@
                 </div>
 
                 {% if jobs %}
-                    <div class="table-responsive">
-                        <table class="table table-hover align-middle mb-0">
-                            <thead>
-                                <tr>
-                                    <th>Job</th>
-                                    <th>Company</th>
-                                    <th>Location</th>
-                                    <th style="width: 320px;">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                            {% for job in jobs %}
-                                <tr>
-                                    <td><div class="job-title">{{ job.title }}</div></td>
-                                    <td><div class="job-company">{{ job.company }}</div></td>
-                                    <td><div class="job-location">{{ job.location }}</div></td>
-                                    <td>
-                                        <!-- View Details -->
-                                        <button
-                                            class="btn btn-outline-info btn-sm mb-1"
-                                            data-bs-toggle="modal"
-                                            data-bs-target="#jobModal"
-                                            data-title="{{ job.title }}"
-                                            data-company="{{ job.company }}"
-                                            data-location="{{ job.location }}"
-                                            data-description="{{ job.description|e }}">
-                                            👁 View Details
+                    <div class="job-list">
+                        {% for job in jobs %}
+                        <div class="job-card" data-job-id="{{ job.id }}" data-title="{{ job.title }}" data-company="{{ job.company }}" data-location="{{ job.location }}">
+                            <div class="job-card-header">
+                                <div>
+                                    <div class="job-card-title">{{ job.title }}</div>
+                                    <div class="job-card-company">{{ job.company }}</div>
+                                    <div class="job-card-location">📍 {{ job.location }}</div>
+                                </div>
+                                <button
+                                    class="btn btn-save btn-sm save-job-btn"
+                                    data-job-id="{{ job.id }}"
+                                    data-title="{{ job.title }}"
+                                    data-company="{{ job.company }}"
+                                    data-location="{{ job.location }}"
+                                    data-description="{{ job.description|e }}"
+                                    title="Save this job">
+                                    <span class="save-icon">⭐</span>
+                                    <span class="save-text">Save</span>
+                                </button>
+                            </div>
+                            
+                            <div class="job-card-actions">
+                                <!-- View Details -->
+                                <button
+                                    class="btn btn-outline-info btn-sm"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#jobModal"
+                                    data-title="{{ job.title }}"
+                                    data-company="{{ job.company }}"
+                                    data-location="{{ job.location }}"
+                                    data-description="{{ job.description|e }}">
+                                    👁 View Details
+                                </button>
+
+                                <!-- Cover Letter -->
+                                <form action="{{ url_for('generate') }}" method="post" class="d-inline">
+                                    <input type="hidden" name="title" value="{{ job.title }}">
+                                    <input type="hidden" name="company" value="{{ job.company }}">
+                                    <input type="hidden" name="location" value="{{ job.location }}">
+                                    <button type="submit" class="btn btn-warning btn-sm">
+                                        ✉ Cover Letter
+                                    </button>
+                                </form>
+
+                                <!-- Optimize Resume -->
+                                <div class="action-group">
+                                    <form action="{{ url_for('optimize_resume') }}"
+                                          method="post"
+                                          enctype="multipart/form-data"
+                                          class="d-flex align-items-center gap-1">
+                                        <input type="hidden" name="title" value="{{ job.title }}">
+                                        <input type="hidden" name="company" value="{{ job.company }}">
+                                        <input type="hidden" name="location" value="{{ job.location }}">
+                                        <input type="file"
+                                               name="resume"
+                                               accept=".txt,.pdf,.docx"
+                                               required
+                                               class="form-control form-control-sm file-input">
+                                        <button type="submit" class="btn btn-success btn-sm">
+                                            ⚡ Optimize
                                         </button>
+                                    </form>
+                                </div>
 
-                                        <!-- Cover Letter -->
-                                        <form action="{{ url_for('generate') }}" method="post" class="d-inline">
-                                            <input type="hidden" name="title" value="{{ job.title }}">
-                                            <input type="hidden" name="company" value="{{ job.company }}">
-                                            <input type="hidden" name="location" value="{{ job.location }}">
-                                            <button type="submit" class="btn btn-warning btn-sm mb-1">
-                                                ✉ Cover Letter
-                                            </button>
-                                        </form>
-
-                                        <!-- Optimize Resume -->
-                                        <form action="{{ url_for('optimize_resume') }}"
-                                              method="post"
-                                              enctype="multipart/form-data"
-                                              class="d-inline">
-                                            <input type="hidden" name="title" value="{{ job.title }}">
-                                            <input type="hidden" name="company" value="{{ job.company }}">
-                                            <input type="hidden" name="location" value="{{ job.location }}">
-                                            <input type="file"
-                                                   name="resume"
-                                                   accept=".txt,.pdf,.docx"
-                                                   required
-                                                   class="form-control form-control-sm file-input d-inline-block mb-1">
-                                            <button type="submit" class="btn btn-success btn-sm mb-1">
-                                                ⚡ Optimize
-                                            </button>
-                                        </form>
-
-                                        <!-- Match Score -->
-                                        <form action="{{ url_for('match_score') }}"
-                                              method="post"
-                                              enctype="multipart/form-data"
-                                              class="d-inline">
-                                            <input type="hidden" name="title" value="{{ job.title }}">
-                                            <input type="hidden" name="company" value="{{ job.company }}">
-                                            <input type="hidden" name="location" value="{{ job.location }}">
-                                            <input type="hidden" name="description" value="{{ job.description }}">
-                                            <input type="file"
-                                                   name="resume"
-                                                   accept=".txt"
-                                                   required
-                                                   class="form-control form-control-sm file-input d-inline-block mb-1">
-                                            <button type="submit" class="btn btn-info btn-sm mb-1">
-                                                📊 Match Score
-                                            </button>
-                                        </form>
-                                    </td>
-                                </tr>
-                            {% endfor %}
-                            </tbody>
-                        </table>
+                                <!-- Match Score -->
+                                <div class="action-group">
+                                    <form action="{{ url_for('match_score') }}"
+                                          method="post"
+                                          enctype="multipart/form-data"
+                                          class="d-flex align-items-center gap-1">
+                                        <input type="hidden" name="title" value="{{ job.title }}">
+                                        <input type="hidden" name="company" value="{{ job.company }}">
+                                        <input type="hidden" name="location" value="{{ job.location }}">
+                                        <input type="hidden" name="description" value="{{ job.description }}">
+                                        <input type="file"
+                                               name="resume"
+                                               accept=".txt"
+                                               required
+                                               class="form-control form-control-sm file-input">
+                                        <button type="submit" class="btn btn-info btn-sm">
+                                            📊 Match
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
                     </div>
                 {% else %}
                     <p class="text-muted mb-0">No jobs loaded yet. Try a search above.</p>
@@ -379,8 +472,22 @@
     © 2025 Job AI Helper — Built with Flask & OpenAI
 </footer>
 
+<div class="toast-container" id="toastContainer"></div>
+
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 <script>
+    // Toast notification helper
+    function showToast(message, type = 'success') {
+        const container = document.getElementById('toastContainer');
+        const toast = document.createElement('div');
+        toast.className = 'custom-toast';
+        toast.style.background = type === 'success' ? '#10b981' : type === 'error' ? '#ef4444' : '#1f2937';
+        toast.textContent = message;
+        container.appendChild(toast);
+        setTimeout(() => toast.remove(), 3000);
+    }
+
+    // Modal handler
     const modalEl = document.getElementById('jobModal');
     if (modalEl) {
         modalEl.addEventListener('show.bs.modal', event => {
@@ -397,6 +504,75 @@
                 button.getAttribute('data-description') || "No description provided.";
         });
     }
+
+    // Save job functionality
+    document.querySelectorAll('.save-job-btn').forEach(btn => {
+        btn.addEventListener('click', async function() {
+            const jobId = this.dataset.jobId;
+            const title = this.dataset.title;
+            const company = this.dataset.company;
+            const location = this.dataset.location;
+            const description = this.dataset.description;
+            
+            const formData = new FormData();
+            formData.append('job_id', jobId);
+            formData.append('title', title);
+            formData.append('company', company);
+            formData.append('location', location);
+            formData.append('description', description);
+            
+            try {
+                const response = await fetch('{{ url_for("save_job") }}', {
+                    method: 'POST',
+                    body: formData,
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest'
+                    }
+                });
+                
+                const data = await response.json();
+                
+                if (response.status === 401) {
+                    showToast('Please login to save jobs', 'error');
+                    setTimeout(() => window.location.href = '{{ url_for("login") }}', 1500);
+                    return;
+                }
+                
+                if (data.success) {
+                    this.classList.add('saved');
+                    this.querySelector('.save-text').textContent = 'Saved';
+                    this.querySelector('.save-icon').textContent = '✓';
+                    showToast('Job saved successfully!', 'success');
+                }
+            } catch (error) {
+                showToast('Error saving job', 'error');
+            }
+        });
+    });
+
+    // Check which jobs are already saved on page load
+    {% if user %}
+    document.querySelectorAll('.save-job-btn').forEach(async btn => {
+        const formData = new FormData();
+        formData.append('title', btn.dataset.title);
+        formData.append('company', btn.dataset.company);
+        formData.append('location', btn.dataset.location);
+        
+        try {
+            const response = await fetch('{{ url_for("check_saved") }}', {
+                method: 'POST',
+                body: formData
+            });
+            const data = await response.json();
+            
+            if (data.saved) {
+                btn.classList.add('saved');
+                btn.querySelector('.save-text').textContent = 'Saved';
+                btn.querySelector('.save-icon').textContent = '✓';
+            }
+        } catch (error) {}
+    });
+    {% endif %}
 </script>
 </body>
 </html>
