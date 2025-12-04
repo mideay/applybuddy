@@ -12,15 +12,140 @@ from openai import OpenAI
 from dotenv import load_dotenv
 
 from scraper import scrape_jobs
-from database import (
-    init_db, save_jobs, get_all_jobs,
-    save_user_job, unsave_user_job, get_saved_jobs, is_job_saved
-)
+import json
 
 load_dotenv()  # load .env file
 
 app = Flask(__name__)
 app.secret_key = "CHANGE_THIS_SECRET_KEY"   # change to something random in real life
+
+JOBS_FILE = "jobs.json"
+
+# ---------- JSON FILE OPERATIONS ----------
+def load_jobs_data():
+    """Load jobs data from JSON file"""
+    try:
+        with open(JOBS_FILE, 'r') as f:
+            return json.load(f)
+    except (FileNotFoundError, json.JSONDecodeError):
+        # Initialize with empty structure if file doesn't exist
+        default_data = {"jobs": [], "saved_jobs": {}}
+        save_jobs_data(default_data)
+        return default_data
+
+def save_jobs_data(data):
+    """Save jobs data to JSON file"""
+    with open(JOBS_FILE, 'w') as f:
+        json.dump(data, f, indent=2)
+
+def get_all_jobs():
+    """Get all jobs from JSON file"""
+    data = load_jobs_data()
+    return data.get("jobs", [])
+
+def save_jobs(new_jobs):
+    """Save scraped jobs to JSON file"""
+    data = load_jobs_data()
+    existing_jobs = data.get("jobs", [])
+    
+    # Add new jobs (avoid duplicates based on title, company, location)
+    existing_set = {(j.get("title"), j.get("company"), j.get("location")) for j in existing_jobs}
+    
+    for job in new_jobs:
+        job_key = (job.get("title"), job.get("company"), job.get("location"))
+        if job_key not in existing_set:
+            # Generate a unique ID if not present
+            if not job.get("id"):
+                job["id"] = f"job_{len(existing_jobs) + 1:03d}"
+            existing_jobs.append(job)
+            existing_set.add(job_key)
+    
+    data["jobs"] = existing_jobs
+    save_jobs_data(data)
+
+def search_jobs(keyword="", location=""):
+    """Search jobs from JSON based on keyword and location"""
+    all_jobs = get_all_jobs()
+    
+    if not keyword and not location:
+        return all_jobs
+    
+    filtered_jobs = []
+    for job in all_jobs:
+        keyword_match = True
+        location_match = True
+        
+        if keyword:
+            keyword_lower = keyword.lower()
+            keyword_match = (
+                keyword_lower in job.get("title", "").lower() or
+                keyword_lower in job.get("company", "").lower() or
+                keyword_lower in job.get("description", "").lower()
+            )
+        
+        if location:
+            location_lower = location.lower()
+            location_match = location_lower in job.get("location", "").lower()
+        
+        if keyword_match and location_match:
+            filtered_jobs.append(job)
+    
+    return filtered_jobs
+
+def save_user_job(username, job_data):
+    """Save a job for a specific user"""
+    data = load_jobs_data()
+    saved_jobs = data.get("saved_jobs", {})
+    
+    if username not in saved_jobs:
+        saved_jobs[username] = []
+    
+    # Check if job already saved
+    for saved_job in saved_jobs[username]:
+        if (saved_job.get("title") == job_data.get("title") and
+            saved_job.get("company") == job_data.get("company") and
+            saved_job.get("location") == job_data.get("location")):
+            return False  # Already saved
+    
+    saved_jobs[username].append(job_data)
+    data["saved_jobs"] = saved_jobs
+    save_jobs_data(data)
+    return True
+
+def unsave_user_job(username, job_id):
+    """Remove a saved job for a specific user"""
+    data = load_jobs_data()
+    saved_jobs = data.get("saved_jobs", {})
+    
+    if username not in saved_jobs:
+        return False
+    
+    # Filter out the job with matching ID
+    original_count = len(saved_jobs[username])
+    saved_jobs[username] = [j for j in saved_jobs[username] if j.get("id") != job_id]
+    
+    if len(saved_jobs[username]) < original_count:
+        data["saved_jobs"] = saved_jobs
+        save_jobs_data(data)
+        return True
+    
+    return False
+
+def get_saved_jobs(username):
+    """Get all saved jobs for a specific user"""
+    data = load_jobs_data()
+    saved_jobs = data.get("saved_jobs", {})
+    return saved_jobs.get(username, [])
+
+def is_job_saved(username, title, company, location):
+    """Check if a job is saved by a user"""
+    saved_jobs = get_saved_jobs(username)
+    for job in saved_jobs:
+        if (job.get("title") == title and
+            job.get("company") == company and
+            job.get("location") == location):
+            return True
+    return False
 
 # ---------- UTIL: CLEAN OUTPUT ----------
 def clean_output(text: str) -> str:
@@ -32,7 +157,16 @@ def clean_output(text: str) -> str:
 # ---------- HOME / JOB SEARCH ----------
 @app.route("/")
 def index():
-    jobs = get_all_jobs()
+    # Get search parameters from URL if present
+    keyword = request.args.get("keyword", "")
+    location = request.args.get("location", "")
+    
+    # Search jobs based on parameters
+    if keyword or location:
+        jobs = search_jobs(keyword, location)
+    else:
+        jobs = get_all_jobs()
+    
     user = session.get("user")
     return render_template(
         "index.html",
@@ -52,14 +186,25 @@ def scrape():
 
     print(f"🔍 Searching for jobs: keyword='{keyword}', location='{location}'")
 
-    jobs = scrape_jobs(keyword=keyword, city=city)
-    save_jobs(jobs)
+    # Search from existing jobs in JSON
+    jobs = search_jobs(keyword, location)
+    
+    # Optionally, try to scrape new jobs from API
+    try:
+        new_jobs = scrape_jobs(keyword=keyword, city=city)
+        if new_jobs:
+            save_jobs(new_jobs)
+            # Re-search to include new jobs
+            jobs = search_jobs(keyword, location)
+    except Exception as e:
+        print(f"Scraping failed: {e}")
+        # Continue with existing jobs from JSON
 
     message = None if jobs else f"⚠️ No jobs found for '{keyword}' in '{location}'. Try another search."
 
     return render_template(
         "index.html",
-        jobs=get_all_jobs(),
+        jobs=jobs,
         letter=None,
         message=message,
         match_result=None,
@@ -411,6 +556,7 @@ def health():
 
 # ---------- RUN APP ----------
 if __name__ == "__main__":
-    init_db()
+    # Ensure jobs.json exists with initial data
+    load_jobs_data()
     app.run(host="127.0.0.1", port=5000, debug=True)
 

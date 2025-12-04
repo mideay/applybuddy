@@ -2,10 +2,19 @@
 import os
 import requests
 
-RAPID_API_KEY = os.getenv("RAPIDAPI_KEY")
+RAPID_API_KEY = os.getenv("RAPID_API_KEY")
+OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
 
 if not RAPID_API_KEY:
     print("\n⚠ WARNING: RAPIDAPI_KEY is not set! Using placeholder.\n")
+else:
+    print("\n✅ RAPIDAPI_KEY is set! as ", RAPID_API_KEY)
+
+if not OPENAI_API_KEY:
+    print("\n⚠ WARNING: OPENAI_API_KEY is not set! Using placeholder.\n")
+else:
+    print("\n✅ OPENAI_API_KEY is set! as ", OPENAI_API_KEY)
+
 
 def scrape_jobs(keyword="developer", city="Toronto", postal=""):
     print(f"🧠 Fetching jobs for '{keyword}' in '{city}' via JSearch API...")
